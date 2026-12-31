@@ -1,0 +1,194 @@
+{% extends "tradementor/base.html" %}
+{% block title %}Portfolio{% endblock %}
+
+{% block extra_css %}
+<style>
+.portfolio-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
+.holdings-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.holdings-table th {
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.holdings-table td { padding: 0.9rem 1rem; border-bottom: 1px solid rgba(30,45,64,0.5); }
+.holdings-table tr:hover td { background: rgba(0,212,255,0.03); }
+.sym { font-family: var(--font-display); font-weight: 800; }
+.pnl-bar { height: 4px; border-radius: 2px; margin-top: 4px; }
+
+.alloc-item { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem; }
+.alloc-label { font-size: 0.8rem; width: 55px; font-weight: 700; }
+.alloc-bar-wrap { flex: 1; background: var(--surface2); border-radius: 4px; height: 8px; overflow: hidden; }
+.alloc-bar { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+.alloc-pct { font-size: 0.75rem; color: var(--muted); width: 35px; text-align: right; }
+
+.perf-chart-wrap { position: relative; height: 180px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>My Portfolio</h1>
+  <p>Track your holdings, P&L, and allocation</p>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem">
+  <div class="card">
+    <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase">Total Value</div>
+    <div style="font-family:var(--font-display);font-size:1.6rem;font-weight:800;color:var(--accent);margin:.3rem 0">$12,840</div>
+    <div style="font-size:.75rem;color:var(--green)">▲ +$342.60 (2.74%)</div>
+  </div>
+  <div class="card">
+    <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase">Invested</div>
+    <div style="font-family:var(--font-display);font-size:1.6rem;font-weight:800;margin:.3rem 0">$10,000</div>
+    <div style="font-size:.75rem;color:var(--muted)">Initial capital</div>
+  </div>
+  <div class="card">
+    <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase">Total P&L</div>
+    <div style="font-family:var(--font-display);font-size:1.6rem;font-weight:800;color:var(--green);margin:.3rem 0">+$2,840</div>
+    <div style="font-size:.75rem;color:var(--green)">+28.4% all time</div>
+  </div>
+  <div class="card">
+    <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase">Cash</div>
+    <div style="font-family:var(--font-display);font-size:1.6rem;font-weight:800;color:var(--gold);margin:.3rem 0">$1,200</div>
+    <div style="font-size:.75rem;color:var(--muted)">Available to invest</div>
+  </div>
+</div>
+
+<div class="portfolio-grid">
+  <!-- Holdings -->
+  <div class="card">
+    <div style="font-family:var(--font-display);font-size:1rem;font-weight:700;margin-bottom:1rem">📊 Holdings</div>
+    <table class="holdings-table">
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>Shares</th>
+          <th>Avg Cost</th>
+          <th>Current</th>
+          <th>P&L</th>
+          <th>% Gain</th>
+        </tr>
+      </thead>
+      <tbody id="holdingsBody">
+        <!-- Filled by JS -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Allocation -->
+  <div style="display:flex;flex-direction:column;gap:1.5rem">
+    <div class="card">
+      <div style="font-family:var(--font-display);font-size:1rem;font-weight:700;margin-bottom:1rem">🎯 Allocation</div>
+      <div id="allocBars"></div>
+    </div>
+    <div class="card">
+      <div style="font-family:var(--font-display);font-size:1rem;font-weight:700;margin-bottom:1rem">📈 30-Day Performance</div>
+      <canvas id="perfCanvas" style="width:100%;height:150px"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const holdings = [
+  {sym:'AAPL', shares:10, avgCost:285.00, alloc:28, color:'#00d4ff'},
+  {sym:'MSFT', shares:5,  avgCost:390.00, alloc:22, color:'#7c3aed'},
+  {sym:'TSLA', shares:8,  avgCost:380.00, alloc:18, color:'#ff3366'},
+  {sym:'NVDA', shares:3,  avgCost:750.00, alloc:15, color:'#00ff88'},
+  {sym:'GOOGL', shares:15, avgCost:155.00, alloc:12, color:'#ffd700'},
+  {sym:'AMZN', shares:5,  avgCost:175.00, alloc:5, color:'#ff7f00'},
+];
+
+const livePrices = {AAPL:312.06, MSFT:450.24, TSLA:435.79, NVDA:890.00, GOOGL:178.50, AMZN:192.30};
+
+function renderHoldings() {
+  const tbody = document.getElementById('holdingsBody');
+  tbody.innerHTML = '';
+  holdings.forEach(h => {
+    const cur = livePrices[h.sym] || h.avgCost;
+    const pnl = (cur - h.avgCost) * h.shares;
+    const pnlPct = ((cur - h.avgCost) / h.avgCost * 100);
+    const up = pnl >= 0;
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td><span class="sym">${h.sym}</span></td>
+      <td>${h.shares}</td>
+      <td>$${h.avgCost.toFixed(2)}</td>
+      <td id="hp-${h.sym}">$${cur.toFixed(2)}</td>
+      <td style="color:${up?'var(--green)':'var(--red)'}" id="hpnl-${h.sym}">${up?'+':''}$${pnl.toFixed(2)}</td>
+      <td style="color:${up?'var(--green)':'var(--red)'}">${up?'▲':'▼'}${Math.abs(pnlPct).toFixed(2)}%</td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+function renderAlloc() {
+  const wrap = document.getElementById('allocBars');
+  wrap.innerHTML = '';
+  holdings.forEach(h => {
+    wrap.innerHTML += `
+      <div class="alloc-item">
+        <span class="alloc-label">${h.sym}</span>
+        <div class="alloc-bar-wrap">
+          <div class="alloc-bar" style="width:0%;background:${h.color}" data-w="${h.alloc}"></div>
+        </div>
+        <span class="alloc-pct">${h.alloc}%</span>
+      </div>`;
+  });
+  setTimeout(() => {
+    document.querySelectorAll('.alloc-bar').forEach(b => b.style.width = b.dataset.w + '%');
+  }, 100);
+}
+
+function drawPerfChart() {
+  const canvas = document.getElementById('perfCanvas');
+  const W = canvas.parentElement.clientWidth - 32;
+  const H = 150;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  let base = 10000, values = [base];
+  for (let i = 1; i < 30; i++) { base += (Math.random()-0.42) * base * 0.02; values.push(base); }
+  const minV = Math.min(...values), maxV = Math.max(...values);
+  const range = maxV - minV;
+  const pts = values.map((v,i) => ({
+    x: (i/(values.length-1))*W,
+    y: H-10 - ((v-minV)/range)*(H-20)
+  }));
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(0,255,136,0.3)');
+  grad.addColorStop(1,'rgba(0,255,136,0)');
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x,H);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,H);
+  ctx.fillStyle=grad; ctx.fill();
+  ctx.beginPath();
+  pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.strokeStyle='var(--green)'; ctx.lineWidth=2; ctx.stroke();
+}
+
+async function refreshLivePrices() {
+  try {
+    const res = await fetch('/api/stocks/');
+    const data = await res.json();
+    data.stocks.forEach(s => {
+      livePrices[s.symbol] = s.price;
+      const el = document.getElementById('hp-'+s.symbol);
+      if (el) el.textContent = '$'+s.price.toFixed(2);
+    });
+    renderHoldings();
+  } catch(e) {}
+}
+
+renderHoldings();
+renderAlloc();
+drawPerfChart();
+setInterval(refreshLivePrices, 3000);
+</script>
+{% endblock %}

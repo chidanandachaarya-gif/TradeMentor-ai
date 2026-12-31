@@ -1,0 +1,391 @@
+{% extends "tradementor/base.html" %}
+{% block title %}World Economy{% endblock %}
+{% block extra_css %}
+<style>
+.economy-layout { display: grid; grid-template-columns: 1fr 300px; gap: 1rem; }
+.map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.map-top { padding: 0.9rem 1.2rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.map-title { font-size: 0.95rem; font-weight: 700; color: var(--text2); }
+.map-sub { font-size: 0.72rem; color: var(--muted2); }
+.metric-tabs { display: flex; gap: 0.35rem; }
+.mtab { padding: 0.3rem 0.75rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; cursor: pointer; border: 1px solid var(--border); color: var(--muted2); background: transparent; transition: all 0.15s; }
+.mtab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+#mapSvg { width: 100%; display: block; cursor: crosshair; }
+.map-legend { padding: 0.6rem 1.2rem; display: flex; align-items: center; gap: 0.8rem; border-top: 1px solid var(--border); }
+.leg-bar { flex: 1; height: 10px; border-radius: 5px; }
+.leg-labels { display: flex; justify-content: space-between; font-size: 0.65rem; font-family: var(--mono); color: var(--muted2); margin-top: 0.2rem; }
+/* Tooltip */
+#tt { position: fixed; background: rgba(10,14,26,0.97); border: 1px solid var(--border2); border-radius: 7px; padding: 0.75rem 1rem; font-size: 0.78rem; pointer-events: none; opacity: 0; transition: opacity 0.1s; z-index: 9999; min-width: 170px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+#tt .tt-name { font-weight: 700; font-size: 0.9rem; color: var(--text2); margin-bottom: 0.5rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }
+#tt .tt-row { display: flex; justify-content: space-between; gap: 1rem; margin: 0.25rem 0; }
+#tt .tt-lbl { color: var(--muted2); }
+#tt .tt-val { font-family: var(--mono); font-weight: 700; }
+/* Side panel */
+.side-panel { display: flex; flex-direction: column; gap: 0.8rem; }
+.rank-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+.rank-list { display: flex; flex-direction: column; gap: 0.35rem; max-height: 340px; overflow-y: auto; }
+.ri { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.5rem; border-radius: 5px; cursor: pointer; transition: background 0.15s; }
+.ri:hover { background: rgba(255,255,255,0.04); }
+.ri-rank { font-size: 0.65rem; color: var(--muted); width: 14px; text-align: center; font-family: var(--mono); }
+.ri-flag { font-size: 1rem; }
+.ri-name { font-size: 0.75rem; font-weight: 600; color: var(--text2); flex: 1; }
+.ri-bar-wrap { width: 55px; height: 5px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+.ri-bar { height: 100%; border-radius: 3px; }
+.ri-val { font-size: 0.72rem; font-family: var(--mono); font-weight: 700; width: 44px; text-align: right; }
+.info-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+.info-card h4 { font-size: 0.78rem; font-weight: 700; color: var(--text2); margin-bottom: 0.5rem; }
+.info-card p { font-size: 0.73rem; color: var(--muted2); line-height: 1.65; }
+.sel-country { background: rgba(41,98,255,0.08); border: 1px solid rgba(41,98,255,0.2); border-radius: 8px; padding: 1rem; display: none; }
+.sel-country.show { display: block; }
+.sel-name { font-size: 1rem; font-weight: 700; color: var(--text2); margin-bottom: 0.6rem; }
+.sel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.sel-metric { background: rgba(255,255,255,0.03); border-radius: 5px; padding: 0.5rem; text-align: center; }
+.sel-mv { font-size: 1rem; font-weight: 700; font-family: var(--mono); }
+.sel-ml { font-size: 0.62rem; color: var(--muted2); text-transform: uppercase; margin-top: 0.1rem; }
+@media(max-width:900px) { .economy-layout { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>🌍 Global Economy Map</h1>
+  <p>Real country shapes · Hover for details · Click to deep-dive · 50+ countries</p>
+</div>
+
+<div class="metric-tabs" style="margin-bottom:0.8rem" id="metricTabs">
+  <button class="mtab active" onclick="setMetric('inflation',this)">🔥 Inflation</button>
+  <button class="mtab" onclick="setMetric('gdp',this)">📈 GDP Growth</button>
+  <button class="mtab" onclick="setMetric('unemployment',this)">👷 Unemployment</button>
+  <button class="mtab" onclick="setMetric('debtgdp',this)">💳 Debt/GDP</button>
+</div>
+
+<div class="economy-layout">
+  <div class="map-card">
+    <div class="map-top">
+      <div>
+        <div class="map-title" id="mapTitle">Global Inflation Rate (%)</div>
+        <div class="map-sub" id="mapSub">Annual CPI · Hover any country · <span style="color:var(--green2)" id="liveTime"></span></div>
+      </div>
+    </div>
+    <svg id="mapSvg" viewBox="0 0 960 500"></svg>
+    <div class="map-legend">
+      <span style="font-size:0.65rem;color:var(--muted2)" id="legLow">0%</span>
+      <div style="flex:1">
+        <div class="leg-bar" id="legBar"></div>
+        <div class="leg-labels"><span id="legMin">Low</span><span>Medium</span><span id="legMax">High</span></div>
+      </div>
+      <span style="font-size:0.65rem;color:var(--muted2)" id="legHigh">50%+</span>
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <!-- Selected country -->
+    <div class="sel-country" id="selCountry">
+      <div class="sel-name" id="selName">—</div>
+      <div class="sel-grid">
+        <div class="sel-metric"><div class="sel-mv" id="selInf">—</div><div class="sel-ml">Inflation</div></div>
+        <div class="sel-metric"><div class="sel-mv" id="selGdp">—</div><div class="sel-ml">GDP Growth</div></div>
+        <div class="sel-metric"><div class="sel-mv" id="selUnemp">—</div><div class="sel-ml">Unemployment</div></div>
+        <div class="sel-metric"><div class="sel-mv" id="selDebt">—</div><div class="sel-ml">Debt/GDP</div></div>
+      </div>
+    </div>
+
+    <div class="rank-card">
+      <div class="card-title" id="rankTitle">🔥 Highest Inflation</div>
+      <div class="rank-list" id="rankList"></div>
+    </div>
+
+    <div class="info-card">
+      <h4 id="infoTitle">💡 About Inflation</h4>
+      <p id="infoText">High inflation erodes purchasing power. Central banks raise interest rates to fight it — which slows growth stocks and strengthens bonds. A healthy inflation rate is 2–3% in developed economies.</p>
+    </div>
+  </div>
+</div>
+
+<div id="tt">
+  <div class="tt-name" id="tt-name">—</div>
+  <div class="tt-row"><span class="tt-lbl" id="tt-met-lbl">Inflation</span><span class="tt-val" id="tt-met-val">—</span></div>
+  <div class="tt-row"><span class="tt-lbl">GDP Growth</span><span class="tt-val" id="tt-gdp">—</span></div>
+  <div class="tt-row"><span class="tt-lbl">Unemployment</span><span class="tt-val" id="tt-unemp">—</span></div>
+  <div class="tt-row"><span class="tt-lbl">Debt/GDP</span><span class="tt-val" id="tt-debt">—</span></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- D3 + TopoJSON from CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+// ── Country economic data (ISO 3166-1 numeric codes) ─────────────────────────
+const ECON_DATA = {
+  "004":{name:"Afghanistan",flag:"🇦🇫",inflation:9.0,gdp:1.5,unemployment:11.2,debtgdp:7.8},
+  "008":{name:"Albania",flag:"🇦🇱",inflation:4.8,gdp:3.5,unemployment:11.0,debtgdp:65.0},
+  "012":{name:"Algeria",flag:"🇩🇿",inflation:7.8,gdp:4.1,unemployment:11.7,debtgdp:60.0},
+  "024":{name:"Angola",flag:"🇦🇴",inflation:13.6,gdp:1.0,unemployment:7.7,debtgdp:87.0},
+  "032":{name:"Argentina",flag:"🇦🇷",inflation:276.0,gdp:-2.1,unemployment:6.2,debtgdp:155.0},
+  "036":{name:"Australia",flag:"🇦🇺",inflation:3.6,gdp:2.0,unemployment:3.9,debtgdp:53.0},
+  "040":{name:"Austria",flag:"🇦🇹",inflation:4.1,gdp:0.5,unemployment:5.1,debtgdp:78.0},
+  "050":{name:"Bangladesh",flag:"🇧🇩",inflation:9.8,gdp:6.0,unemployment:4.7,debtgdp:40.0},
+  "056":{name:"Belgium",flag:"🇧🇪",inflation:3.7,gdp:1.5,unemployment:5.6,debtgdp:105.0},
+  "068":{name:"Bolivia",flag:"🇧🇴",inflation:2.6,gdp:3.0,unemployment:4.5,debtgdp:82.0},
+  "076":{name:"Brazil",flag:"🇧🇷",inflation:4.8,gdp:2.9,unemployment:7.8,debtgdp:91.0},
+  "100":{name:"Bulgaria",flag:"🇧🇬",inflation:4.0,gdp:1.8,unemployment:4.2,debtgdp:22.0},
+  "116":{name:"Cambodia",flag:"🇰🇭",inflation:2.1,gdp:5.5,unemployment:0.3,debtgdp:35.0},
+  "120":{name:"Cameroon",flag:"🇨🇲",inflation:7.3,gdp:3.8,unemployment:3.6,debtgdp:44.0},
+  "124":{name:"Canada",flag:"🇨🇦",inflation:3.4,gdp:1.2,unemployment:5.8,debtgdp:113.0},
+  "152":{name:"Chile",flag:"🇨🇱",inflation:4.5,gdp:2.3,unemployment:8.9,debtgdp:40.0},
+  "156":{name:"China",flag:"🇨🇳",inflation:0.7,gdp:5.2,unemployment:5.1,debtgdp:83.0},
+  "170":{name:"Colombia",flag:"🇨🇴",inflation:7.1,gdp:1.3,unemployment:10.2,debtgdp:60.0},
+  "178":{name:"Congo",flag:"🇨🇬",inflation:4.0,gdp:4.5,unemployment:5.5,debtgdp:80.0},
+  "188":{name:"Costa Rica",flag:"🇨🇷",inflation:0.8,gdp:5.1,unemployment:7.8,debtgdp:68.0},
+  "191":{name:"Croatia",flag:"🇭🇷",inflation:4.0,gdp:3.1,unemployment:6.2,debtgdp:65.0},
+  "192":{name:"Cuba",flag:"🇨🇺",inflation:30.0,gdp:-1.0,unemployment:1.3,debtgdp:90.0},
+  "203":{name:"Czech Republic",flag:"🇨🇿",inflation:2.5,gdp:0.4,unemployment:2.7,debtgdp:45.0},
+  "208":{name:"Denmark",flag:"🇩🇰",inflation:2.6,gdp:1.9,unemployment:5.0,debtgdp:30.0},
+  "214":{name:"Dominican Republic",flag:"🇩🇴",inflation:4.2,gdp:5.3,unemployment:5.6,debtgdp:56.0},
+  "218":{name:"Ecuador",flag:"🇪🇨",inflation:2.1,gdp:2.4,unemployment:3.8,debtgdp:61.0},
+  "818":{name:"Egypt",flag:"🇪🇬",inflation:32.0,gdp:4.2,unemployment:7.1,debtgdp:93.0},
+  "231":{name:"Ethiopia",flag:"🇪🇹",inflation:30.0,gdp:7.2,unemployment:3.3,debtgdp:55.0},
+  "246":{name:"Finland",flag:"🇫🇮",inflation:3.4,gdp:0.5,unemployment:7.6,debtgdp:77.0},
+  "250":{name:"France",flag:"🇫🇷",inflation:3.7,gdp:1.1,unemployment:7.3,debtgdp:112.0},
+  "276":{name:"Germany",flag:"🇩🇪",inflation:2.9,gdp:0.0,unemployment:3.4,debtgdp:67.0},
+  "288":{name:"Ghana",flag:"🇬🇭",inflation:23.0,gdp:3.1,unemployment:3.6,debtgdp:105.0},
+  "300":{name:"Greece",flag:"🇬🇷",inflation:3.6,gdp:2.3,unemployment:11.2,debtgdp:162.0},
+  "320":{name:"Guatemala",flag:"🇬🇹",inflation:3.9,gdp:3.5,unemployment:2.9,debtgdp:31.0},
+  "332":{name:"Haiti",flag:"🇭🇹",inflation:18.0,gdp:-2.5,unemployment:13.8,debtgdp:23.0},
+  "340":{name:"Honduras",flag:"🇭🇳",inflation:5.8,gdp:3.5,unemployment:6.0,debtgdp:46.0},
+  "348":{name:"Hungary",flag:"🇭🇺",inflation:5.5,gdp:0.9,unemployment:4.1,debtgdp:74.0},
+  "356":{name:"India",flag:"🇮🇳",inflation:5.1,gdp:7.3,unemployment:8.0,debtgdp:84.0},
+  "360":{name:"Indonesia",flag:"🇮🇩",inflation:2.8,gdp:5.0,unemployment:5.3,debtgdp:40.0},
+  "364":{name:"Iran",flag:"🇮🇷",inflation:35.0,gdp:5.0,unemployment:9.1,debtgdp:30.0},
+  "368":{name:"Iraq",flag:"🇮🇶",inflation:4.2,gdp:4.5,unemployment:13.6,debtgdp:49.0},
+  "372":{name:"Ireland",flag:"🇮🇪",inflation:4.6,gdp:2.0,unemployment:4.3,debtgdp:44.0},
+  "376":{name:"Israel",flag:"🇮🇱",inflation:3.9,gdp:2.0,unemployment:3.9,debtgdp:62.0},
+  "380":{name:"Italy",flag:"🇮🇹",inflation:1.3,gdp:0.7,unemployment:6.7,debtgdp:141.0},
+  "388":{name:"Jamaica",flag:"🇯🇲",inflation:6.5,gdp:2.0,unemployment:4.5,debtgdp:85.0},
+  "392":{name:"Japan",flag:"🇯🇵",inflation:2.8,gdp:1.9,unemployment:2.4,debtgdp:255.0},
+  "400":{name:"Jordan",flag:"🇯🇴",inflation:2.8,gdp:2.6,unemployment:21.4,debtgdp:115.0},
+  "398":{name:"Kazakhstan",flag:"🇰🇿",inflation:9.8,gdp:5.1,unemployment:4.8,debtgdp:26.0},
+  "404":{name:"Kenya",flag:"🇰🇪",inflation:5.7,gdp:5.5,unemployment:2.9,debtgdp:68.0},
+  "408":{name:"North Korea",flag:"🇰🇵",inflation:5.0,gdp:-1.0,unemployment:4.0,debtgdp:20.0},
+  "410":{name:"South Korea",flag:"🇰🇷",inflation:2.8,gdp:1.4,unemployment:2.8,debtgdp:54.0},
+  "422":{name:"Lebanon",flag:"🇱🇧",inflation:190.0,gdp:-0.5,unemployment:29.6,debtgdp:282.0},
+  "504":{name:"Morocco",flag:"🇲🇦",inflation:4.1,gdp:3.4,unemployment:13.0,debtgdp:72.0},
+  "484":{name:"Mexico",flag:"🇲🇽",inflation:4.6,gdp:3.2,unemployment:2.8,debtgdp:54.0},
+  "104":{name:"Myanmar",flag:"🇲🇲",inflation:8.5,gdp:1.0,unemployment:4.5,debtgdp:65.0},
+  "528":{name:"Netherlands",flag:"🇳🇱",inflation:2.9,gdp:0.1,unemployment:3.7,debtgdp:50.0},
+  "554":{name:"New Zealand",flag:"🇳🇿",inflation:4.7,gdp:0.6,unemployment:4.0,debtgdp:52.0},
+  "566":{name:"Nigeria",flag:"🇳🇬",inflation:28.9,gdp:3.3,unemployment:4.3,debtgdp:39.0},
+  "578":{name:"Norway",flag:"🇳🇴",inflation:5.9,gdp:0.5,unemployment:3.5,debtgdp:43.0},
+  "586":{name:"Pakistan",flag:"🇵🇰",inflation:29.0,gdp:2.4,unemployment:6.2,debtgdp:83.0},
+  "604":{name:"Peru",flag:"🇵🇪",inflation:3.0,gdp:0.7,unemployment:7.6,debtgdp:34.0},
+  "608":{name:"Philippines",flag:"🇵🇭",inflation:3.3,gdp:5.6,unemployment:4.2,debtgdp:63.0},
+  "616":{name:"Poland",flag:"🇵🇱",inflation:4.9,gdp:0.2,unemployment:5.0,debtgdp:55.0},
+  "620":{name:"Portugal",flag:"🇵🇹",inflation:3.8,gdp:2.3,unemployment:6.5,debtgdp:113.0},
+  "630":{name:"Puerto Rico",flag:"🇵🇷",inflation:3.0,gdp:0.5,unemployment:6.0,debtgdp:30.0},
+  "642":{name:"Romania",flag:"🇷🇴",inflation:5.7,gdp:2.1,unemployment:5.6,debtgdp:50.0},
+  "643":{name:"Russia",flag:"🇷🇺",inflation:7.7,gdp:3.6,unemployment:3.0,debtgdp:17.0},
+  "682":{name:"Saudi Arabia",flag:"🇸🇦",inflation:1.9,gdp:0.8,unemployment:5.6,debtgdp:24.0},
+  "706":{name:"Somalia",flag:"🇸🇴",inflation:5.0,gdp:3.5,unemployment:19.0,debtgdp:70.0},
+  "710":{name:"South Africa",flag:"🇿🇦",inflation:5.6,gdp:0.6,unemployment:32.0,debtgdp:74.0},
+  "724":{name:"Spain",flag:"🇪🇸",inflation:3.6,gdp:2.5,unemployment:11.7,debtgdp:111.0},
+  "752":{name:"Sweden",flag:"🇸🇪",inflation:4.1,gdp:0.0,unemployment:8.5,debtgdp:44.0},
+  "756":{name:"Switzerland",flag:"🇨🇭",inflation:1.4,gdp:1.3,unemployment:2.1,debtgdp:42.0},
+  "760":{name:"Syria",flag:"🇸🇾",inflation:40.0,gdp:-5.0,unemployment:14.9,debtgdp:130.0},
+  "764":{name:"Thailand",flag:"🇹🇭",inflation:0.5,gdp:1.9,unemployment:1.0,debtgdp:63.0},
+  "792":{name:"Turkey",flag:"🇹🇷",inflation:65.0,gdp:4.5,unemployment:9.4,debtgdp:34.0},
+  "800":{name:"Uganda",flag:"🇺🇬",inflation:3.5,gdp:6.0,unemployment:2.5,debtgdp:48.0},
+  "804":{name:"Ukraine",flag:"🇺🇦",inflation:7.7,gdp:-5.0,unemployment:9.0,debtgdp:88.0},
+  "784":{name:"UAE",flag:"🇦🇪",inflation:3.1,gdp:3.4,unemployment:2.7,debtgdp:28.0},
+  "826":{name:"United Kingdom",flag:"🇬🇧",inflation:4.0,gdp:0.1,unemployment:4.2,debtgdp:103.0},
+  "840":{name:"United States",flag:"🇺🇸",inflation:3.2,gdp:2.5,unemployment:3.7,debtgdp:123.0},
+  "858":{name:"Uruguay",flag:"🇺🇾",inflation:5.1,gdp:1.8,unemployment:8.2,debtgdp:68.0},
+  "860":{name:"Uzbekistan",flag:"🇺🇿",inflation:9.6,gdp:6.3,unemployment:9.0,debtgdp:40.0},
+  "862":{name:"Venezuela",flag:"🇻🇪",inflation:400.0,gdp:-3.0,unemployment:7.0,debtgdp:350.0},
+  "704":{name:"Vietnam",flag:"🇻🇳",inflation:3.5,gdp:5.1,unemployment:2.3,debtgdp:39.0},
+  "887":{name:"Yemen",flag:"🇾🇪",inflation:25.0,gdp:-2.0,unemployment:13.0,debtgdp:74.0},
+  "894":{name:"Zambia",flag:"🇿🇲",inflation:13.1,gdp:4.0,unemployment:12.7,debtgdp:144.0},
+  "716":{name:"Zimbabwe",flag:"🇿🇼",inflation:34.8,gdp:3.0,unemployment:5.4,debtgdp:98.0},
+};
+
+const METRICS = {
+  inflation:  { label:"Inflation Rate (%)",  min:0,  max:50,  colors:["#ffeaa7","#fdcb6e","#e17055","#d63031","#c0392b"], rLabel:"🔥 Highest Inflation",  info:"High inflation erodes purchasing power. Central banks raise interest rates to fight it — which slows growth stocks. Healthy range: 2-3% in developed economies." },
+  gdp:        { label:"GDP Growth Rate (%)", min:-6, max:8,   colors:["#c0392b","#e17055","#fdcb6e","#00b894","#00cec9"], rLabel:"🚀 Fastest GDP Growth", info:"GDP growth shows how fast an economy expands. Positive = jobs growing, companies expanding. Negative = recession. Strong GDP supports bull markets." },
+  unemployment:{ label:"Unemployment (%)",  min:0,  max:35,  colors:["#00b894","#55efc4","#fdcb6e","#e17055","#d63031"], rLabel:"⚠️ Highest Unemployment",info:"Unemployment tracks labor market health. Low = strong consumer spending → retail stocks up. High = recession risk, reduced spending." },
+  debtgdp:    { label:"Debt/GDP Ratio (%)", min:0,  max:150, colors:["#00b894","#fdcb6e","#e17055","#d63031","#8e1010"], rLabel:"💳 Highest Debt/GDP",   info:"Debt/GDP shows how much a country owes vs its economic output. Very high (>100%) can signal fiscal stress and currency risk for investors." },
+};
+
+let currentMetric = "inflation";
+let worldData = null;
+
+// Color scale
+function getColor(value, metric) {
+  const m = METRICS[metric];
+  const norm = Math.max(0, Math.min(1, (value - m.min) / (m.max - m.min)));
+  const colors = m.colors;
+  const idx = norm * (colors.length - 1);
+  const lo = Math.floor(idx), hi = Math.ceil(idx);
+  const t = idx - lo;
+  if (lo === hi) return colors[lo];
+  const lerp = (a, b, t) => Math.round(a + (b - a) * t);
+  const c1 = d3.color(colors[lo]), c2 = d3.color(colors[hi]);
+  return `rgb(${lerp(c1.r,c2.r,t)},${lerp(c1.g,c2.g,t)},${lerp(c1.b,c2.b,t)})`;
+}
+
+// Draw map
+function drawMap(topoData) {
+  const svg = d3.select("#mapSvg");
+  svg.selectAll("*").remove();
+  const W = document.getElementById("mapSvg").clientWidth || 960;
+  const H = Math.round(W * 0.52);
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
+
+  const projection = d3.geoNaturalEarth1()
+    .scale(W / 6.2)
+    .translate([W / 2, H / 2]);
+  const path = d3.geoPath().projection(projection);
+  const countries = topojson.feature(topoData, topoData.objects.countries);
+
+  // Ocean background
+  svg.append("rect").attr("width", W).attr("height", H)
+    .attr("fill", "rgba(13,18,30,0.0)");
+
+  // Graticule (grid lines)
+  const graticule = d3.geoGraticule()();
+  svg.append("path").datum(graticule)
+    .attr("d", path)
+    .attr("fill", "none")
+    .attr("stroke", "rgba(99,179,237,0.06)")
+    .attr("stroke-width", 0.4);
+
+  // Countries
+  svg.selectAll(".country")
+    .data(countries.features)
+    .join("path")
+    .attr("class", "country")
+    .attr("d", path)
+    .attr("fill", d => {
+      const code = String(d.id).padStart(3, "0");
+      const data = ECON_DATA[code];
+      if (!data) return "rgba(50,60,80,0.5)";
+      return getColor(data[currentMetric], currentMetric);
+    })
+    .attr("stroke", "rgba(10,14,26,0.7)")
+    .attr("stroke-width", 0.4)
+    .style("cursor", "pointer")
+    .on("mousemove", function(event, d) {
+      const code = String(d.id).padStart(3, "0");
+      const data = ECON_DATA[code];
+      if (!data) return;
+      const m = METRICS[currentMetric];
+      const val = data[currentMetric];
+      document.getElementById("tt").style.opacity = "1";
+      document.getElementById("tt").style.left = (event.clientX + 14) + "px";
+      document.getElementById("tt").style.top = (event.clientY - 10) + "px";
+      document.getElementById("tt-name").textContent = data.flag + " " + data.name;
+      document.getElementById("tt-met-lbl").textContent = m.label.split("(")[0];
+      document.getElementById("tt-met-val").textContent = (val > 0 ? "" : "") + val.toFixed(1) + "%";
+      document.getElementById("tt-met-val").style.color = getColor(val, currentMetric);
+      const g = data.gdp;
+      document.getElementById("tt-gdp").textContent = (g >= 0 ? "+" : "") + g.toFixed(1) + "%";
+      document.getElementById("tt-gdp").style.color = g >= 0 ? "#00e676" : "#ff1744";
+      document.getElementById("tt-unemp").textContent = data.unemployment.toFixed(1) + "%";
+      document.getElementById("tt-debt").textContent = data.debtgdp.toFixed(0) + "%";
+      d3.select(this).attr("stroke", "#ffffff").attr("stroke-width", 1.2).raise();
+    })
+    .on("mouseleave", function() {
+      document.getElementById("tt").style.opacity = "0";
+      d3.select(this).attr("stroke", "rgba(10,14,26,0.7)").attr("stroke-width", 0.4);
+    })
+    .on("click", function(event, d) {
+      const code = String(d.id).padStart(3, "0");
+      const data = ECON_DATA[code];
+      if (!data) return;
+      showSelected(data);
+    });
+
+  // Country borders overlay
+  svg.append("path")
+    .datum(topojson.mesh(topoData, topoData.objects.countries, (a,b) => a !== b))
+    .attr("d", path)
+    .attr("fill", "none")
+    .attr("stroke", "rgba(10,14,26,0.5)")
+    .attr("stroke-width", 0.3);
+
+  updateLegend();
+  buildRankList();
+}
+
+function showSelected(data) {
+  const sc = document.getElementById("selCountry");
+  sc.classList.add("show");
+  document.getElementById("selName").textContent = data.flag + " " + data.name;
+  const inf = data.inflation;
+  document.getElementById("selInf").textContent = inf.toFixed(1) + "%";
+  document.getElementById("selInf").style.color = inf > 15 ? "#ff1744" : inf > 7 ? "#fdcb6e" : "#00e676";
+  const g = data.gdp;
+  document.getElementById("selGdp").textContent = (g>=0?"+":"") + g.toFixed(1) + "%";
+  document.getElementById("selGdp").style.color = g >= 0 ? "#00e676" : "#ff1744";
+  document.getElementById("selUnemp").textContent = data.unemployment.toFixed(1) + "%";
+  document.getElementById("selDebt").textContent = data.debtgdp.toFixed(0) + "%";
+}
+
+function updateLegend() {
+  const m = METRICS[currentMetric];
+  document.getElementById("legBar").style.background =
+    `linear-gradient(90deg, ${m.colors.join(",")})`;
+  document.getElementById("legLow").textContent = m.min + "%";
+  document.getElementById("legHigh").textContent = m.max + "%+";
+}
+
+function buildRankList() {
+  const m = METRICS[currentMetric];
+  document.getElementById("rankTitle").textContent = m.rLabel;
+  document.getElementById("infoTitle").textContent = "💡 About this metric";
+  document.getElementById("infoText").textContent = m.info;
+  const sorted = Object.values(ECON_DATA)
+    .sort((a, b) => b[currentMetric] - a[currentMetric]).slice(0, 12);
+  const maxVal = sorted[0][currentMetric];
+  const list = document.getElementById("rankList");
+  list.innerHTML = "";
+  sorted.forEach((d, i) => {
+    const val = d[currentMetric];
+    const pct = Math.min(100, (val / maxVal) * 100);
+    const color = getColor(val, currentMetric);
+    const div = document.createElement("div");
+    div.className = "ri";
+    div.innerHTML = `
+      <span class="ri-rank">${i+1}</span>
+      <span class="ri-flag">${d.flag}</span>
+      <span class="ri-name">${d.name}</span>
+      <div class="ri-bar-wrap"><div class="ri-bar" style="width:${pct}%;background:${color}"></div></div>
+      <span class="ri-val" style="color:${color}">${val.toFixed(1)}%</span>`;
+    div.onclick = () => showSelected(d);
+    list.appendChild(div);
+  });
+}
+
+function setMetric(metric, btn) {
+  currentMetric = metric;
+  document.querySelectorAll(".mtab").forEach(t => t.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("mapTitle").textContent = "Global " + METRICS[metric].label;
+  if (worldData) drawMap(worldData);
+}
+
+// Live time
+function tick() { document.getElementById("liveTime").textContent = "● " + new Date().toLocaleTimeString(); }
+tick(); setInterval(tick, 1000);
+
+// Load real world TopoJSON
+fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")
+  .then(r => r.json())
+  .then(data => { worldData = data; drawMap(data); })
+  .catch(() => {
+    document.getElementById("mapSvg").innerHTML =
+      '<text x="480" y="250" fill="#5d6673" text-anchor="middle" font-size="14" font-family="Inter">Map requires internet connection to load country data</text>';
+  });
+
+window.addEventListener("resize", () => { if (worldData) drawMap(worldData); });
+</script>
+{% endblock %}

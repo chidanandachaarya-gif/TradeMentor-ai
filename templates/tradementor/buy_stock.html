@@ -1,0 +1,193 @@
+{% extends "tradementor/base.html" %}
+{% block title %}Buy Stocks{% endblock %}
+
+{% block extra_css %}
+<style>
+.buy-layout { display: grid; grid-template-columns: 1fr 400px; gap: 1.5rem; }
+.stock-list { display: flex; flex-direction: column; gap: 0.8rem; }
+.stock-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.3rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.stock-row:hover, .stock-row.selected {
+  border-color: var(--accent);
+  background: rgba(0,212,255,0.04);
+}
+.sr-symbol { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; width: 70px; }
+.sr-price { font-size: 1rem; font-weight: 700; flex: 1; }
+.sr-chg { font-size: 0.8rem; }
+.up { color: var(--green); }
+.dn { color: var(--red); }
+
+.order-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  position: sticky;
+  top: 80px;
+  height: fit-content;
+}
+.order-panel h2 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 800; margin-bottom: 1.2rem; }
+.form-group { margin-bottom: 1rem; }
+.form-label { display: block; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 0.4rem; }
+.order-summary {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 1rem;
+  margin: 1rem 0;
+  font-size: 0.82rem;
+}
+.os-row { display: flex; justify-content: space-between; padding: 0.3rem 0; }
+.os-row.total { border-top: 1px solid var(--border); margin-top: 0.5rem; padding-top: 0.8rem; font-weight: 700; font-size: 0.9rem; }
+.os-row .val { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Buy Stocks</h1>
+  <p>Select a stock and place your order</p>
+</div>
+
+<div class="buy-layout">
+  <div>
+    <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;margin-bottom:0.8rem">Select Stock</div>
+    <div class="stock-list" id="stockList">
+      <div style="color:var(--muted);font-size:0.85rem">Loading stocks...</div>
+    </div>
+  </div>
+
+  <div class="order-panel">
+    <h2>📋 Place Order</h2>
+    <div class="form-group">
+      <label class="form-label">Symbol</label>
+      <input class="input" id="orderSymbol" value="AAPL" readonly>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Order Type</label>
+      <select class="input" id="orderType">
+        <option value="market">Market Order</option>
+        <option value="limit">Limit Order (simulated)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Quantity (shares)</label>
+      <input class="input" type="number" id="orderQty" value="10" min="1" max="1000"
+        oninput="updateSummary()">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Current Price</label>
+      <input class="input" id="orderPrice" value="—" readonly>
+    </div>
+
+    <div class="order-summary">
+      <div class="os-row"><span>Shares</span><span class="val" id="sumQty">10</span></div>
+      <div class="os-row"><span>Price/share</span><span class="val" id="sumPrice">—</span></div>
+      <div class="os-row"><span>Commission</span><span class="val">$0.00</span></div>
+      <div class="os-row total"><span>Total Cost</span><span class="val" id="sumTotal">—</span></div>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:.9rem" onclick="placeOrder()">
+    sharing begins now
+    </button>
+    <div style="margin-top:0.8rem;font-size:0.7rem;color:var(--muted);text-align:center">
+      📚 This is a simulated trading environment for learning purposes
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let selectedSymbol = 'AAPL';
+let currentPrices = {};
+
+async function loadStocks() {
+  const res = await fetch('/api/stocks/');
+  const data = await res.json();
+  const list = document.getElementById('stockList');
+  list.innerHTML = '';
+  data.stocks.forEach(s => {
+    currentPrices[s.symbol] = s.price;
+    const row = document.createElement('div');
+    row.className = 'stock-row' + (s.symbol === selectedSymbol ? ' selected' : '');
+    row.id = 'row-' + s.symbol;
+    row.innerHTML = `
+      <span class="sr-symbol">${s.symbol}</span>
+      <span class="sr-price" id="lp-${s.symbol}">$${s.price.toFixed(2)}</span>
+      <span class="sr-chg ${s.change>=0?'up':'dn'}" id="lc-${s.symbol}">${s.change>=0?'▲':'▼'}${Math.abs(s.change).toFixed(2)}%</span>
+      <button class="btn btn-green" style="margin-left:auto;padding:.4rem .8rem" onclick="selectStock('${s.symbol}')">Select</button>
+    `;
+    list.appendChild(row);
+  });
+  if (selectedSymbol) selectStock(selectedSymbol, false);
+}
+
+function selectStock(symbol, scroll=true) {
+  document.querySelectorAll('.stock-row').forEach(r => r.classList.remove('selected'));
+  const row = document.getElementById('row-' + symbol);
+  if (row) row.classList.add('selected');
+  selectedSymbol = symbol;
+  document.getElementById('orderSymbol').value = symbol;
+  const price = currentPrices[symbol] || 0;
+  document.getElementById('orderPrice').value = '$' + price.toFixed(2);
+  updateSummary();
+}
+
+function updateSummary() {
+  const qty = parseInt(document.getElementById('orderQty').value) || 0;
+  const price = currentPrices[selectedSymbol] || 0;
+  const total = (qty * price).toFixed(2);
+  document.getElementById('sumQty').textContent = qty;
+  document.getElementById('sumPrice').textContent = '$' + price.toFixed(2);
+  document.getElementById('sumTotal').textContent = '$' + parseFloat(total).toLocaleString();
+}
+
+async function placeOrder() {
+  const qty = parseInt(document.getElementById('orderQty').value);
+  if (!qty || qty < 1) { showToast('Enter a valid quantity', 'error'); return; }
+  try {
+    const res = await fetch('/api/buy/', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ symbol: selectedSymbol, quantity: qty })
+    });
+    const data = await res.json();
+    if (data.error) { showToast('❌ ' + data.error, 'error'); return; }
+    showToast(data.message, 'success');
+  } catch(e) {
+    showToast('❌ Order failed. Check server connection.', 'error');
+  }
+}
+
+// Live price refresh
+async function refreshPrices() {
+  try {
+    const res = await fetch('/api/stocks/');
+    const data = await res.json();
+    data.stocks.forEach(s => {
+      currentPrices[s.symbol] = s.price;
+      const lp = document.getElementById('lp-' + s.symbol);
+      const lc = document.getElementById('lc-' + s.symbol);
+      if (lp) lp.textContent = '$' + s.price.toFixed(2);
+      if (lc) { lc.textContent = (s.change>=0?'▲':'▼') + Math.abs(s.change).toFixed(2) + '%'; lc.className = 'sr-chg ' + (s.change>=0?'up':'dn'); }
+    });
+    if (selectedSymbol) {
+      document.getElementById('orderPrice').value = '$' + (currentPrices[selectedSymbol]||0).toFixed(2);
+      updateSummary();
+    }
+  } catch(e) {}
+}
+
+loadStocks();
+setInterval(refreshPrices, 3000);
+</script>
+{% endblock %}

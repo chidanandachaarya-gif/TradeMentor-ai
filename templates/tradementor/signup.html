@@ -1,0 +1,67 @@
+{% extends "tradementor/base.html" %}
+{% block title %}Sign Up{% endblock %}
+{% block extra_css %}
+<style>
+.auth-wrap{min-height:calc(100vh - 54px);display:flex;align-items:center;justify-content:center;padding:2rem;}
+.auth-box{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:2.5rem;width:100%;max-width:420px;backdrop-filter:blur(20px);}
+.auth-logo{text-align:center;margin-bottom:2rem;}
+.auth-logo .icon{width:52px;height:52px;background:linear-gradient(135deg,var(--accent3),var(--accent));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin:0 auto 0.8rem;}
+.auth-logo h2{font-size:1.3rem;font-weight:700;color:var(--text2);}
+.auth-logo p{font-size:0.8rem;color:var(--muted2);margin-top:0.2rem;}
+.auth-footer{text-align:center;font-size:0.8rem;color:var(--muted2);margin-top:1.2rem;}
+.auth-footer a{color:var(--accent2);text-decoration:none;}
+.msg-error{background:rgba(239,83,80,0.1);border:1px solid rgba(239,83,80,0.3);color:var(--red2);padding:0.7rem 1rem;border-radius:5px;font-size:0.8rem;margin-bottom:1rem;}
+.perks{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:1.5rem;}
+.perk{background:rgba(41,98,255,0.06);border:1px solid rgba(41,98,255,0.12);border-radius:6px;padding:0.6rem 0.8rem;font-size:0.72rem;color:var(--muted2);}
+.perk span{color:var(--accent2);margin-right:0.3rem;}
+</style>
+{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="icon">🚀</div>
+      <h2>Create Account</h2>
+      <p>Start your trading journey today</p>
+    </div>
+    <div class="perks">
+      <div class="perk"><span>📊</span>Live Charts</div>
+      <div class="perk"><span>🤖</span>AI Mentor</div>
+      <div class="perk"><span>🌍</span>World Economy</div>
+      <div class="perk"><span>⚡</span>Paper Trading</div>
+    </div>
+    {% for msg in messages %}
+    <div class="msg-error">{{ msg }}</div>
+    {% endfor %}
+    <form method="POST">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="input" type="text" name="username" placeholder="Choose a username" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">User_id</label>
+        <input class="input" type="text" name="user_id" placeholder="Enter your user ID" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">User_image</label>
+        <input class="input" type="text" name="user_image" placeholder="Enter user image URL" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="input" type="email" name="email" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="input" type="password" name="password" placeholder="Create password" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm Password</label>
+        <input class="input" type="password" name="password2" placeholder="Repeat password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:.65rem;font-size:.88rem;margin-top:.5rem;">Create Account →</button>
+    </form>
+    <div class="auth-footer">Already have an account? <a href="/login/">Login</a></div>
+  </div>
+</div>
+{% endblock %}

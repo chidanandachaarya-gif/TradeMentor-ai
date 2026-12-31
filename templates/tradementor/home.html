@@ -1,0 +1,249 @@
+{% extends "tradementor/base.html" %}
+{% block title %}Home{% endblock %}
+{% block extra_css %}
+<style>
+/* HERO */
+.hero{text-align:center;padding:3rem 1rem 2rem;position:relative;}
+.hero-tag{display:inline-flex;align-items:center;gap:0.5rem;background:rgba(41,98,255,0.1);border:1px solid rgba(41,98,255,0.22);border-radius:20px;padding:0.28rem 0.9rem;font-size:0.68rem;font-weight:700;color:#7ab4ff;letter-spacing:.06em;text-transform:uppercase;margin-bottom:1rem;}
+.hero h1{font-size:clamp(2rem,5vw,3.8rem);font-weight:800;color:var(--text2);letter-spacing:-0.04em;line-height:1.08;margin-bottom:0.8rem;}
+.hero h1 .g{background:linear-gradient(90deg,#2962ff,#00bcd4,#26a69a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.hero p{color:var(--muted2);font-size:0.92rem;max-width:460px;margin:0 auto 1.8rem;line-height:1.65;}
+.hero-btns{display:flex;gap:0.7rem;justify-content:center;flex-wrap:wrap;}
+.hero-btns .btn{padding:0.6rem 1.4rem;font-size:0.85rem;}
+
+/* STATS BAR */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:1.2rem;}
+.sb-item{background:var(--surface);padding:0.9rem 1.2rem;text-align:center;}
+.sb-val{font-size:1.3rem;font-weight:700;font-family:var(--mono);color:var(--text2);display:block;}
+.sb-lbl{font-size:0.66rem;color:var(--muted2);text-transform:uppercase;letter-spacing:.06em;display:block;margin-top:0.15rem;}
+
+/* TICKER BAR */
+.ticker-strip{background:rgba(13,18,30,0.8);border:1px solid var(--border);border-radius:6px;padding:0.5rem 0.8rem;display:flex;gap:1.5rem;overflow-x:auto;margin-bottom:1.2rem;scrollbar-width:none;font-family:var(--mono);font-size:0.72rem;backdrop-filter:blur(10px);}
+.ticker-strip::-webkit-scrollbar{display:none;}
+.ts-item{display:flex;flex-direction:column;align-items:center;gap:0.1rem;flex-shrink:0;}
+.ts-sym{color:var(--muted2);font-size:0.65rem;}
+.ts-price{color:var(--text2);font-weight:600;}
+.ts-chg{font-size:0.65rem;}
+
+/* STOCK GRID */
+.stocks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0.7rem;margin-bottom:1.2rem;}
+.sc{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:0.9rem;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;}
+.sc::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;opacity:0;transition:opacity 0.2s;}
+.sc.up::after{background:var(--green2);}.sc.dn::after{background:var(--red2);}
+.sc:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,0.3);}
+.sc:hover::after{opacity:1;}
+.sc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem;}
+.sc-sym{font-size:0.95rem;font-weight:700;color:var(--text2);}
+.sc-name{font-size:0.65rem;color:var(--muted);margin-top:0.1rem;}
+.sc-price{font-size:1.25rem;font-weight:600;font-family:var(--mono);color:var(--text2);letter-spacing:-.02em;}
+.sc-meta{display:flex;gap:0.7rem;font-size:0.65rem;color:var(--muted2);font-family:var(--mono);margin-top:0.45rem;}
+.spark{width:100%;height:38px;margin-top:0.6rem;display:block;}
+
+/* MAP PREVIEW */
+.map-preview{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1.2rem;margin-bottom:1.2rem;position:relative;overflow:hidden;cursor:pointer;transition:all 0.2s;}
+.map-preview:hover{border-color:var(--border2);}
+.mp-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;}
+.mp-title{font-size:0.9rem;font-weight:700;color:var(--text2);}
+#miniMap{width:100%;height:280px;}
+
+/* FEATURES */
+.features{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0.7rem;margin-bottom:1.2rem;}
+.feat{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1rem;text-decoration:none;color:var(--text);transition:all 0.2s;display:flex;flex-direction:column;gap:0.4rem;}
+.feat:hover{border-color:var(--border2);background:rgba(41,98,255,0.04);transform:translateY(-2px);}
+.feat-icon{width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:1rem;margin-bottom:0.2rem;}
+.fi-b{background:rgba(41,98,255,0.15)}.fi-t{background:rgba(0,188,212,0.15)}.fi-g{background:rgba(38,166,154,0.15)}.fi-o{background:rgba(255,215,0,0.1)}.fi-p{background:rgba(124,58,237,0.15)}.fi-r{background:rgba(239,83,80,0.15)}.fi-s{background:rgba(255,107,53,0.15)}.fi-w{background:rgba(99,179,237,0.1)}
+.feat-title{font-size:0.82rem;font-weight:700;color:var(--text2);}
+.feat-desc{font-size:0.72rem;color:var(--muted2);line-height:1.5;}
+
+/* SECTION HEADER */
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:0.7rem;}
+
+@media(max-width:768px){.stats-bar{grid-template-columns:repeat(2,1fr);}.hero h1{font-size:2rem;}}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-tag"><span class="live-dot"></span> AI-Powered · Real-Time · Educational</div>
+  <h1>Master the Markets<br>with <span class="g">AI Guidance</span></h1>
+  <p>Live stock charts, global economy data, and an AI mentor that teaches you everything about professional trading.</p>
+  <div class="hero-btns">
+    <a href="/mentor/" class="btn btn-primary">🤖 AI Mentor</a>
+    <a href="/dashboard/" class="btn btn-ghost">📊 Live Charts</a>
+    <a href="/economy/" class="btn btn-ghost">🌍 World Economy</a>
+    <a href="{% if user.is_authenticated %}/portfolio/{% else %}/signup/{% endif %}" class="btn btn-outline">
+      {% if user.is_authenticated %}📁 My Portfolio{% else %}🚀 Get Started Free{% endif %}
+    </a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-bar">
+  <div class="sb-item"><span class="sb-val" style="color:var(--green2)">₹12,84,000</span><span class="sb-lbl">Portfolio Value</span></div>
+  <div class="sb-item"><span class="sb-val" style="color:var(--green2)">+2.74%</span><span class="sb-lbl">Today's Return</span></div>
+  <div class="sb-item"><span class="sb-val">{{ stocks|length }}</span><span class="sb-lbl">Tracked Stocks</span></div>
+  <div class="sb-item"><span class="sb-val" style="color:var(--accent2)" id="mktStatus">OPEN</span><span class="sb-lbl">Market Status</span></div>
+</div>
+
+<!-- Ticker -->
+<div class="ticker-strip">
+  {% for stock in stocks %}
+  <div class="ts-item">
+    <span class="ts-sym">{{ stock.symbol }}</span>
+    <span class="ts-price" id="ts-{{ stock.symbol }}">₹{{ stock.price }}</span>
+    <span class="ts-chg {% if stock.change >= 0 %}up{% else %}dn{% endif %}" id="tsc-{{ stock.symbol }}">{% if stock.change >= 0 %}▲{% else %}▼{% endif %}{{ stock.change|floatformat:2 }}%</span>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Live Stocks -->
+<div class="sec-head">
+  <div class="sec-title">Live Market</div>
+  <a href="/dashboard/" class="btn btn-ghost btn-sm">View Charts →</a>
+</div>
+<div class="stocks-grid">
+  {% for stock in stocks %}
+  <div class="sc {% if stock.change >= 0 %}up{% else %}dn{% endif %}" id="hsc-{{ stock.symbol }}" onclick="window.location='/dashboard/'">
+    <div class="sc-top">
+      <div><div class="sc-sym">{{ stock.symbol }}</div><div class="sc-name">{{ stock.name }}</div></div>
+      <span class="badge {% if stock.change >= 0 %}badge-up{% else %}badge-dn{% endif %}" id="hchg-{{ stock.symbol }}">{% if stock.change >= 0 %}▲{% else %}▼{% endif %}{{ stock.change|floatformat:2 }}%</span>
+    </div>
+    <div class="sc-price" id="hprice-{{ stock.symbol }}">₹{{ stock.price }}</div>
+    <div class="sc-meta"><span>O:<b>₹{{ stock.open }}</b></span><span>H:<b>₹{{ stock.high }}</b></span><span>V:<b>{{ stock.volume|floatformat:0 }}</b></span></div>
+    <canvas class="spark" id="spark-{{ stock.symbol }}"></canvas>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- World Map Preview -->
+<div class="sec-head">
+  <div class="sec-title">🌍 Global Inflation Map</div>
+  <a href="/economy/" class="btn btn-ghost btn-sm">Full Map →</a>
+</div>
+<div class="map-preview" onclick="window.location='/economy/'">
+  <svg id="miniMap" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+  <div style="text-align:center;font-size:0.72rem;color:var(--muted2);margin-top:0.5rem">Click to explore full interactive map with hover details</div>
+</div>
+
+<!-- Features (8 modules) -->
+<div class="sec-head">
+  <div class="sec-title">Platform Modules</div>
+</div>
+<div class="features">
+  <a href="/" class="feat"><div class="feat-icon fi-w">🏠</div><div class="feat-title">Home</div><div class="feat-desc">Overview, live prices and market status.</div></a>
+  <a href="/dashboard/" class="feat"><div class="feat-icon fi-b">📊</div><div class="feat-title">Live Charts</div><div class="feat-desc">Candlestick charts with technical indicators.</div></a>
+  <a href="/screener/" class="feat"><div class="feat-icon fi-s">🔍</div><div class="feat-title">Screener</div><div class="feat-desc">Filter stocks by RSI, signal, volume and more.</div></a>
+  <a href="/portfolio/" class="feat"><div class="feat-icon fi-g">📁</div><div class="feat-title">Portfolio</div><div class="feat-desc">Track holdings, P&L and allocation live.</div></a>
+  <a href="/buy/" class="feat"><div class="feat-icon fi-o">⚡</div><div class="feat-title">Trade</div><div class="feat-desc">Paper trading — practice buying and selling.</div></a>
+  <a href="/economy/" class="feat"><div class="feat-icon fi-t">🌍</div><div class="feat-title">Economy</div><div class="feat-desc">Interactive world inflation & GDP map.</div></a>
+  <a href="/learn/" class="feat"><div class="feat-icon fi-p">📚</div><div class="feat-title">Learn</div><div class="feat-desc">8 structured lessons from beginner to advanced.</div></a>
+  <a href="/mentor/" class="feat"><div class="feat-icon fi-r">🤖</div><div class="feat-title">AI Mentor</div><div class="feat-desc">Ask anything · Quizzes · 15+ trading topics.</div></a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+const stocksData = {{ stocks_json|safe }};
+
+// Sparklines
+function drawSpark(id, prices, bull) {
+  const c = document.getElementById(id);
+  if(!c) return;
+  const W = c.parentElement.clientWidth - 4, H = 38;
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const mn = Math.min(...prices), mx = Math.max(...prices), rng = mx-mn||1;
+  const pts = prices.map((v,i) => ({x:(i/(prices.length-1))*W, y:H-3-((v-mn)/rng)*(H-6)}));
+  const color = bull ? '#26a69a' : '#ef5350';
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, color+'45'); g.addColorStop(1, color+'00');
+  ctx.beginPath(); ctx.moveTo(0,H);
+  pts.forEach(p => ctx.lineTo(p.x,p.y));
+  ctx.lineTo(W,H); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+}
+function genPrices(base) {
+  let p=base, d=[];
+  for(let i=0;i<40;i++){p+=(Math.random()-.47)*p*.014;d.push(p);}
+  return d;
+}
+stocksData.forEach(s => drawSpark('spark-'+s.symbol, genPrices(s.price), s.change>=0));
+
+// Live refresh
+async function refresh() {
+  try {
+    const r = await fetch('/api/stocks/');
+    const d = await r.json();
+    d.stocks.forEach(s => {
+      const pe=document.getElementById('hprice-'+s.symbol);
+      const ce=document.getElementById('hchg-'+s.symbol);
+      const card=document.getElementById('hsc-'+s.symbol);
+      const ts=document.getElementById('ts-'+s.symbol);
+      const tsc=document.getElementById('tsc-'+s.symbol);
+      if(pe) pe.textContent='₹'+s.price.toFixed(2);
+      if(ce){ce.textContent=(s.change>=0?'▲':'▼')+Math.abs(s.change).toFixed(2)+'%';ce.className='badge '+(s.change>=0?'badge-up':'badge-dn');}
+      if(card) card.className='sc '+(s.change>=0?'up':'dn');
+      if(ts) ts.textContent='₹'+s.price.toFixed(2);
+      if(tsc){tsc.textContent=(s.change>=0?'▲':'▼')+Math.abs(s.change).toFixed(2)+'%';tsc.className='ts-chg '+(s.change>=0?'up':'dn');}
+    });
+  } catch(e){}
+}
+setInterval(refresh, 3000);
+
+// Market status
+const h = new Date().getHours();
+document.getElementById('mktStatus').textContent = (h>=9&&h<16) ? 'OPEN' : 'CLOSED';
+document.getElementById('mktStatus').style.color = (h>=9&&h<16) ? 'var(--green2)' : 'var(--red2)';
+
+// Mini world map (real shapes via D3 + TopoJSON, same as Economy page)
+(function() {
+  const MINI_DATA = {
+    "032":4.8*0+276, "036":3.6, "076":4.8, "124":3.4, "156":0.7, "208":2.6,
+    "250":3.7, "276":2.9, "356":5.1, "360":2.8, "392":2.8, "410":2.8,
+    "484":4.6, "566":28.9, "643":7.7, "682":1.9, "710":5.6, "792":65.0,
+    "818":32.0, "826":4.0, "840":3.2, "862":400.0, "032":276.0,
+  };
+  function getColor(v) {
+    if(v>50) return '#c0392b';
+    if(v>15) return '#d63031';
+    if(v>8) return '#e17055';
+    if(v>4) return '#f6a623';
+    if(v>2) return '#fdcb6e';
+    return '#ffeaa7';
+  }
+  const svg = d3.select('#miniMap');
+  if (svg.empty()) return;
+  fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")
+    .then(r => r.json())
+    .then(topoData => {
+      const W = document.getElementById('miniMap').clientWidth || 900;
+      const H = Math.round(W * 0.46);
+      svg.attr('viewBox', `0 0 ${W} ${H}`);
+      const projection = d3.geoNaturalEarth1().scale(W/6.3).translate([W/2, H/2 + H*0.04]);
+      const path = d3.geoPath().projection(projection);
+      const countries = topojson.feature(topoData, topoData.objects.countries);
+      svg.selectAll('path').remove();
+      svg.selectAll('path.country')
+        .data(countries.features)
+        .join('path')
+        .attr('class','country')
+        .attr('d', path)
+        .attr('fill', d => {
+          const code = String(d.id).padStart(3,'0');
+          const v = MINI_DATA[code];
+          return v !== undefined ? getColor(v) : 'rgba(50,60,80,0.45)';
+        })
+        .attr('stroke','rgba(10,14,26,0.6)')
+        .attr('stroke-width', 0.4)
+        .style('opacity', 0.9);
+    })
+    .catch(() => {
+      svg.html('<text x="480" y="100" fill="#5d6673" text-anchor="middle" font-size="13" font-family="Inter">Map preview needs internet connection</text>');
+    });
+})();
+</script>
+{% endblock %}

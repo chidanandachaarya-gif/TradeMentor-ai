@@ -1,0 +1,224 @@
+{% extends "tradementor/base.html" %}
+{% block title %}Learn Trading{% endblock %}
+{% block extra_css %}
+<style>
+.learn-layout{display:grid;grid-template-columns:240px 1fr;gap:1rem;}
+.learn-nav{display:flex;flex-direction:column;gap:0.3rem;}
+.ln-item{padding:0.6rem 0.9rem;border-radius:6px;cursor:pointer;font-size:0.78rem;font-weight:500;color:var(--muted2);transition:all 0.15s;border:1px solid transparent;display:flex;align-items:center;gap:0.5rem;}
+.ln-item:hover{background:var(--surface);color:var(--text2);}
+.ln-item.active{background:rgba(41,98,255,0.12);color:var(--text2);border-color:rgba(41,98,255,0.2);}
+.ln-item .lv{width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.55rem;font-weight:700;flex-shrink:0;}
+.lv.done{background:var(--green);color:#000;}
+.lv.active{background:var(--accent);color:#fff;}
+.lv.locked{background:var(--border);color:var(--muted);}
+.lesson-content{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1.5rem;}
+.lesson-header{margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid var(--border);}
+.lesson-level{font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--accent2);margin-bottom:0.4rem;}
+.lesson-title{font-size:1.3rem;font-weight:700;color:var(--text2);margin-bottom:0.3rem;}
+.lesson-desc{font-size:0.8rem;color:var(--muted2);}
+.lesson-body h3{font-size:0.95rem;font-weight:700;color:var(--text2);margin:1.2rem 0 0.5rem;}
+.lesson-body p{font-size:0.82rem;color:var(--muted2);line-height:1.75;margin-bottom:0.8rem;}
+.lesson-body ul{padding-left:1.2rem;margin-bottom:0.8rem;}
+.lesson-body li{font-size:0.82rem;color:var(--muted2);line-height:1.75;margin:0.2rem 0;}
+.lesson-body strong{color:var(--text2);}
+.lesson-body .highlight{background:rgba(41,98,255,0.08);border:1px solid rgba(41,98,255,0.15);border-radius:6px;padding:0.8rem 1rem;margin:1rem 0;font-size:0.8rem;color:var(--text2);}
+.lesson-body .warning{background:rgba(255,215,0,0.06);border:1px solid rgba(255,215,0,0.2);border-radius:6px;padding:0.8rem 1rem;margin:1rem 0;font-size:0.8rem;color:var(--gold);}
+.candle-demo{display:flex;gap:1.5rem;align-items:flex-end;padding:1.5rem;background:rgba(10,14,26,0.5);border-radius:8px;margin:1rem 0;justify-content:center;}
+.candle-wrap{display:flex;flex-direction:column;align-items:center;gap:0.3rem;}
+.candle-label{font-size:0.65rem;color:var(--muted2);font-family:var(--mono);}
+.candle-svg{width:30px;}
+.lesson-nav-btns{display:flex;justify-content:space-between;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);}
+@media(max-width:768px){.learn-layout{grid-template-columns:1fr;}.learn-nav{flex-direction:row;overflow-x:auto;flex-wrap:nowrap;}.ln-item{flex-shrink:0;}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>📚 Learn Trading</h1>
+  <p>Structured lessons from beginner to advanced · Progress tracked</p>
+</div>
+<div class="learn-layout">
+  <div class="learn-nav">
+    <div class="sec-title">Course</div>
+    <div class="ln-item active" onclick="showLesson(0)"><span class="lv done">✓</span>Intro to Markets</div>
+    <div class="ln-item" onclick="showLesson(1)"><span class="lv active">2</span>Candlestick Charts</div>
+    <div class="ln-item" onclick="showLesson(2)"><span class="lv locked">3</span>Support & Resistance</div>
+    <div class="ln-item" onclick="showLesson(3)"><span class="lv locked">4</span>RSI Indicator</div>
+    <div class="ln-item" onclick="showLesson(4)"><span class="lv locked">5</span>MACD Strategy</div>
+    <div class="ln-item" onclick="showLesson(5)"><span class="lv locked">6</span>Risk Management</div>
+    <div class="ln-item" onclick="showLesson(6)"><span class="lv locked">7</span>Trading Psychology</div>
+    <div class="ln-item" onclick="showLesson(7)"><span class="lv locked">8</span>Building a Strategy</div>
+    <div class="ln-item" onclick="showLesson(8)"><span class="lv locked">9</span>How to Begin</div>
+  </div>
+  <div class="lesson-content" id="lessonContent"></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const lessons = [
+  {level:"Beginner · Lesson 1",title:"Introduction to Stock Markets",desc:"Understand how markets work before placing your first trade.",content:`
+    <h3>What is the Stock Market?</h3>
+    <p>A stock market is a marketplace where buyers and sellers trade shares of publicly listed companies. When you buy a share, you own a small piece of that company and benefit when it grows.</p>
+    <div class="highlight">💡 <strong>Key Insight:</strong> The stock market is not a casino — it's an ownership system. Long-term investors who buy quality companies almost always profit over time.</div>
+    <h3>Bull vs Bear Markets</h3>
+    <p>A <strong>Bull Market</strong> is when prices are rising (bulls thrust horns upward). A <strong>Bear Market</strong> is when prices fall 20%+ from recent highs (bears swipe downward).</p>
+    <h3>How Prices Move</h3>
+    <p>Prices are driven by <strong>supply and demand</strong>. More buyers than sellers = price rises. More sellers than buyers = price falls. News, earnings reports, economic data, and sentiment all shift this balance.</p>
+    <h3>Types of Market Participants</h3>
+    <ul>
+      <li><strong>Retail traders</strong> — Individual investors like you and me</li>
+      <li><strong>Institutional investors</strong> — Hedge funds, pension funds, mutual funds</li>
+      <li><strong>Market makers</strong> — Provide liquidity by always buying and selling</li>
+    </ul>
+    <div class="warning">⚠️ Key Rule: Never invest money you can't afford to lose. Start small, learn consistently.</div>
+  `},
+  {level:"Beginner · Lesson 2",title:"Reading Candlestick Charts",desc:"Master the language of price action — the foundation of all technical analysis.",content:`
+    <h3>What is a Candlestick?</h3>
+    <p>Each candlestick shows 4 pieces of information for a given time period — <strong>Open, High, Low, Close (OHLC)</strong>. Together they tell the story of who won the battle between buyers and sellers.</p>
+    <div class="candle-demo">
+      <div class="candle-wrap">
+        <svg class="candle-svg" viewBox="0 0 30 120" xmlns="http://www.w3.org/2000/svg">
+          <line x1="15" y1="5" x2="15" y2="30" stroke="#26a69a" stroke-width="2"/>
+          <rect x="5" y="30" width="20" height="60" fill="#26a69a" rx="1"/>
+          <line x1="15" y1="90" x2="15" y2="115" stroke="#26a69a" stroke-width="2"/>
+        </svg>
+        <div class="candle-label">🟢 Bullish</div>
+        <div class="candle-label">Close &gt; Open</div>
+      </div>
+      <div class="candle-wrap">
+        <svg class="candle-svg" viewBox="0 0 30 120" xmlns="http://www.w3.org/2000/svg">
+          <line x1="15" y1="5" x2="15" y2="30" stroke="#ef5350" stroke-width="2"/>
+          <rect x="5" y="30" width="20" height="60" fill="#ef5350" rx="1"/>
+          <line x1="15" y1="90" x2="15" y2="115" stroke="#ef5350" stroke-width="2"/>
+        </svg>
+        <div class="candle-label">🔴 Bearish</div>
+        <div class="candle-label">Close &lt; Open</div>
+      </div>
+      <div class="candle-wrap">
+        <svg class="candle-svg" viewBox="0 0 30 120" xmlns="http://www.w3.org/2000/svg">
+          <line x1="15" y1="20" x2="15" y2="55" stroke="#ffd700" stroke-width="2"/>
+          <rect x="5" y="55" width="20" height="5" fill="#ffd700" rx="1"/>
+          <line x1="15" y1="60" x2="15" y2="100" stroke="#ffd700" stroke-width="2"/>
+        </svg>
+        <div class="candle-label">🟡 Doji</div>
+        <div class="candle-label">Indecision</div>
+      </div>
+    </div>
+    <h3>Key Patterns to Know</h3>
+    <ul>
+      <li><strong>Hammer</strong> — Long lower wick, small body at top. Bullish reversal at support.</li>
+      <li><strong>Shooting Star</strong> — Long upper wick, small body at bottom. Bearish reversal at resistance.</li>
+      <li><strong>Engulfing</strong> — Large candle completely covers previous candle. Very strong reversal signal.</li>
+      <li><strong>Doji</strong> — Open and close nearly equal. Market indecision — watch for breakout.</li>
+      <li><strong>Morning Star</strong> — 3-candle pattern: red, doji, green. Strong bullish reversal.</li>
+    </ul>
+    <div class="highlight">💡 <strong>Pro Tip:</strong> Never trade a pattern in isolation. A hammer at a key support level + RSI oversold = high probability trade. Confluence is everything!</div>
+  `},
+  {level:"Intermediate · Lesson 3",title:"Support & Resistance Levels",desc:"Identify where price is most likely to react — the foundation of chart reading.",content:`
+    <h3>What are Support & Resistance?</h3>
+    <p><strong>Support</strong> is a price level where buying pressure has historically been strong enough to stop or reverse a downtrend. Think of it as a floor. <strong>Resistance</strong> is where selling pressure stops or reverses an uptrend — a ceiling.</p>
+    <h3>Why Do These Levels Work?</h3>
+    <p>They work because of <strong>market memory</strong>. Traders who bought at a support level and saw price bounce have strong emotional memories of that price. When it returns, they buy again.</p>
+    <h3>Role Reversal</h3>
+    <p>One of the most powerful concepts: when a <strong>resistance level breaks</strong>, it often becomes new support. When support breaks, it becomes new resistance. This is why breakouts are such important trading signals.</p>
+    <div class="highlight">💡 <strong>Key Rule:</strong> The more times a level has been tested and held, the stronger it is. 3+ touches = major level that institutional traders watch.</div>
+    <div class="warning">⚠️ Round numbers ($100, $500, $1000) act as strong psychological support/resistance. Always check these when planning trades.</div>
+  `},
+  {level:"Intermediate · Lesson 4",title:"RSI — Relative Strength Index",desc:"Master the most popular momentum indicator used by professional traders.",content:`
+    <h3>What is RSI?</h3>
+    <p>RSI measures the speed and magnitude of price movements on a scale of 0–100. It tells you whether a stock is being bought too aggressively (overbought) or sold too aggressively (oversold).</p>
+    <ul>
+      <li><strong>RSI &gt; 70</strong> = Overbought → potential sell signal</li>
+      <li><strong>RSI &lt; 30</strong> = Oversold → potential buy signal</li>
+      <li><strong>RSI 40–60</strong> = Neutral zone</li>
+    </ul>
+    <h3>RSI Divergence (Advanced)</h3>
+    <p><strong>Bearish Divergence:</strong> Price makes new high but RSI makes lower high = hidden weakness = sell signal. <strong>Bullish Divergence:</strong> Price makes new low but RSI makes higher low = hidden strength = buy signal.</p>
+    <div class="highlight">💡 <strong>Pro Tip:</strong> In strong uptrends, RSI often stays between 40-80. In downtrends, it stays between 20-60. Adjust your overbought/oversold thresholds based on the trend!</div>
+  `},
+  {level:"Intermediate · Lesson 5",title:"MACD Strategy",desc:"Use momentum crossovers to time your entries and exits with precision.",content:`
+    <h3>MACD Explained</h3>
+    <p>MACD = Moving Average Convergence Divergence. It uses two exponential moving averages (12-day and 26-day) to show momentum direction and strength. The <strong>MACD line</strong> minus the <strong>signal line</strong> creates the <strong>histogram</strong>.</p>
+    <h3>Trading Signals</h3>
+    <ul>
+      <li>MACD line crosses <strong>above</strong> signal line = Bullish crossover → BUY</li>
+      <li>MACD line crosses <strong>below</strong> signal line = Bearish crossover → SELL</li>
+      <li>Histogram growing = momentum increasing</li>
+      <li>Histogram shrinking = momentum weakening (early warning)</li>
+    </ul>
+    <div class="highlight">💡 Best MACD strategy: wait for a crossover ABOVE the zero line for buys. Crossovers below zero are stronger sell signals. Always confirm with price action!</div>
+  `},
+  {level:"Advanced · Lesson 6",title:"Risk Management — The #1 Skill",desc:"This single topic separates profitable traders from losers. Master it first.",content:`
+    <h3>Why Risk Management Comes First</h3>
+    <p>You can have the best trading strategy in the world and still blow your account with poor risk management. A trader who loses 50% of their capital needs a 100% gain just to break even. Protect capital above all else.</p>
+    <h3>The 1-2% Rule</h3>
+    <p>Never risk more than <strong>1-2% of your total trading capital</strong> on any single trade. If you have $5,000, maximum risk per trade = $50-$100.</p>
+    <h3>Position Sizing Formula</h3>
+    <div class="highlight">Position Size = (Account × Risk%) ÷ (Entry Price − Stop Loss Price)<br><br>Example: $10,000 account, 1% risk = $100 risk. Entry $50, Stop $48. $100 ÷ $2 = 50 shares.</div>
+    <h3>Risk:Reward Ratio</h3>
+    <p>Always aim for <strong>minimum 1:2 Risk:Reward</strong>. Risk $1 to make $2. With 40% win rate and 1:2 R:R, you're still profitable: (40 × $2) - (60 × $1) = +$20 per 100 trades.</p>
+    <div class="warning">⚠️ Golden Rules: (1) Always set stop-loss BEFORE entering. (2) Never move stop-loss to give a trade "more room." (3) Never add to a losing position. (4) Take profits at targets.</div>
+  `},
+  {level:"Advanced · Lesson 7",title:"Trading Psychology",desc:"Your biggest enemy is yourself. Learn to trade like a machine, not an emotion.",content:`
+    <h3>The Emotional Cycle of Trading</h3>
+    <p>Most traders go through: Excitement → Overconfidence → Anxiety → Panic → Despair → Hope → Relief. Understanding this cycle helps you step outside it and trade objectively.</p>
+    <h3>Common Psychological Mistakes</h3>
+    <ul>
+      <li><strong>FOMO</strong> (Fear of Missing Out) — Chasing stocks after they've already moved 10%+</li>
+      <li><strong>Revenge Trading</strong> — Taking a bad trade to "win back" a loss immediately</li>
+      <li><strong>Paralysis</strong> — Being so afraid of losing that you miss great setups</li>
+      <li><strong>Moving Stop-Loss</strong> — Hoping a loser recovers instead of accepting the loss</li>
+    </ul>
+    <div class="highlight">💡 Solution: Create a detailed trading plan BEFORE the market opens. Define entry, exit, stop-loss, and position size. Then execute mechanically. No improvising.</div>
+  `},
+  {level:"Advanced · Lesson 8",title:"Building Your Trading Strategy",desc:"Combine everything into a systematic, repeatable edge you can execute every day.",content:`
+    <h3>What is a Trading Edge?</h3>
+    <p>An edge is any approach that gives you a statistical advantage over random outcomes. You don't need to win every trade — just win MORE on winners than you lose on losers.</p>
+    <h3>A Simple Complete Strategy</h3>
+    <ul>
+      <li><strong>Trend filter:</strong> Only trade in direction of 200-day MA (above = buy dips, below = sell rallies)</li>
+      <li><strong>Entry trigger:</strong> RSI pullback to 40-50 in uptrend, bullish candle pattern</li>
+      <li><strong>Stop-loss:</strong> Below recent swing low</li>
+      <li><strong>Target:</strong> Next resistance level (minimum 1:2 R:R)</li>
+      <li><strong>Position size:</strong> 1% account risk max</li>
+    </ul>
+    <div class="highlight">💡 Backtest your strategy on at least 100 historical trades before using real money. Track win rate, average win, average loss, max drawdown. If profitable on paper, slowly test with small size.</div>
+    <div class="warning">⚠️ Final reminder: There is no holy grail strategy. Consistency, discipline, and proper risk management will always outperform the "perfect" setup.</div>
+  `},
+  {level:"Advanced · Lesson 9",title:"how to begin",desc:"Combine everything into a systematic, repeatable edge you can execute every day.",content:`
+    <h3>What is a Trading Edge?</h3>
+    <p>An edge is any approach that gives you a statistical advantage over random outcomes. You don't need to win every trade — just win MORE on winners than you lose on losers.</p>
+    <h3>A Simple Complete Strategy</h3>
+    <ul>
+      <li><strong>Trend filter:</strong> Only trade in direction of 200-day MA (above = buy dips, below = sell rallies)</li>
+      <li><strong>Entry trigger:</strong> RSI pullback to 40-50 in uptrend, bullish candle pattern</li>
+      <li><strong>Stop-loss:</strong> Below recent swing low</li>
+      <li><strong>Target:</strong> Next resistance level (minimum 1:2 R:R)</li>
+      <li><strong>Position size:</strong> 1% account risk max</li>
+    </ul>
+    <div class="highlight">💡 Backtest your strategy on at least 100 historical trades before using real money. Track win rate, average win, average loss, max drawdown. If profitable on paper, slowly test with small size.</div>
+    <div class="warning">⚠️ Final reminder: There is no holy grail strategy. Consistency, discipline, and proper risk management will always outperform the "perfect" setup.</div>
+  `},
+];
+
+let currentLesson = 0;
+function showLesson(idx) {
+  currentLesson = idx;
+  const l = lessons[idx];
+  document.querySelectorAll('.ln-item').forEach((el,i) => el.classList.toggle('active', i===idx));
+  const content = document.getElementById('lessonContent');
+  content.innerHTML = `
+    <div class="lesson-header">
+      <div class="lesson-level">${l.level}</div>
+      <div class="lesson-title">${l.title}</div>
+      <div class="lesson-desc">${l.desc}</div>
+    </div>
+    <div class="lesson-body">${l.content}</div>
+    <div class="lesson-nav-btns">
+      <button class="btn btn-ghost" onclick="showLesson(${Math.max(0,idx-1)})" ${idx===0?'disabled':''}>← Previous</button>
+      <span style="font-size:0.75rem;color:var(--muted2);align-self:center">Lesson ${idx+1} of ${lessons.length}</span>
+      <button class="btn btn-primary" onclick="showLesson(${Math.min(lessons.length-1,idx+1)})" ${idx===lessons.length-1?'disabled':''}>Next →</button>
+    </div>`;
+}
+showLesson(0);
+</script>
+{% endblock %}

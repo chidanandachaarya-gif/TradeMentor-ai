@@ -1,0 +1,142 @@
+{% extends "tradementor/base.html" %}
+{% block title %}Stock Screener{% endblock %}
+{% block extra_css %}
+<style>
+.screener-filters{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:1rem;margin-bottom:1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0.8rem;align-items:end;}
+.filter-group label{display:block;font-size:0.68rem;font-weight:600;color:var(--muted2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:0.3rem;}
+.screener-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.screener-table{width:100%;border-collapse:collapse;font-size:0.8rem;}
+.screener-table th{background:rgba(10,14,26,0.6);text-align:left;color:var(--muted2);font-size:0.68rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:0.7rem 1rem;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;}
+.screener-table th:hover{color:var(--text2);}
+.screener-table td{padding:0.75rem 1rem;border-bottom:1px solid rgba(99,179,237,0.05);}
+.screener-table tr:hover td{background:rgba(41,98,255,0.04);}
+.screener-table tr:last-child td{border-bottom:none;}
+.sym-cell{font-weight:700;color:var(--text2);}
+.name-cell{color:var(--muted2);font-size:0.72rem;}
+.price-cell{font-family:var(--mono);font-weight:600;color:var(--text2);}
+.signal-badge{padding:0.2rem 0.55rem;border-radius:3px;font-size:0.68rem;font-weight:700;font-family:var(--mono);}
+.signal-buy{background:rgba(0,230,118,0.12);color:var(--green2);}
+.signal-sell{background:rgba(255,23,68,0.12);color:var(--red2);}
+.signal-hold{background:rgba(255,215,0,0.1);color:var(--gold);}
+.rsi-bar{width:60px;height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:0.4rem;}
+.rsi-fill{height:100%;border-radius:3px;}
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>🔍 Stock Screener</h1>
+  <p>Filter and rank stocks by technical indicators</p>
+</div>
+<div class="screener-filters">
+  <div class="filter-group">
+    <label>RSI Range</label>
+    <select class="input" id="fRsi" onchange="applyFilters()">
+      <option value="all">All RSI</option>
+      <option value="oversold">Oversold (&lt;35)</option>
+      <option value="neutral">Neutral (35-65)</option>
+      <option value="overbought">Overbought (&gt;65)</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Signal</label>
+    <select class="input" id="fSignal" onchange="applyFilters()">
+      <option value="all">All Signals</option>
+      <option value="BUY">Buy Only</option>
+      <option value="HOLD">Hold Only</option>
+      <option value="SELL">Sell Only</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Change %</label>
+    <select class="input" id="fChange" onchange="applyFilters()">
+      <option value="all">All</option>
+      <option value="up">Gaining</option>
+      <option value="dn">Losing</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Sort By</label>
+    <select class="input" id="fSort" onchange="applyFilters()">
+      <option value="symbol">Symbol</option>
+      <option value="price">Price</option>
+      <option value="change">Change %</option>
+      <option value="rsi">RSI</option>
+      <option value="volume">Volume</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>&nbsp;</label>
+    <button class="btn btn-ghost" onclick="applyFilters()" style="width:100%">🔄 Refresh</button>
+  </div>
+</div>
+<div class="screener-table-wrap">
+  <table class="screener-table">
+    <thead>
+      <tr>
+        <th>Symbol</th><th>Name</th><th>Price</th><th>Change</th>
+        <th>RSI</th><th>MACD</th><th>Volume</th><th>Signal</th><th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="screenerBody"></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const stocksData = {{ stocks_json|safe }};
+let allRows = stocksData.map(s => ({
+  ...s,
+  rsi: Math.round(25 + Math.random() * 55),
+  macd: parseFloat(((Math.random()-.5)*2).toFixed(3)),
+}));
+allRows.forEach(r => {
+  const score = (r.change>=0?1:0)+(r.rsi<60?1:0)+(r.macd>=0?1:0);
+  r.signal = score>=2?'BUY':score===1?'HOLD':'SELL';
+});
+
+function applyFilters(){
+  let rows=[...allRows];
+  const rsi=document.getElementById('fRsi').value;
+  const sig=document.getElementById('fSignal').value;
+  const chg=document.getElementById('fChange').value;
+  const srt=document.getElementById('fSort').value;
+  if(rsi==='oversold') rows=rows.filter(r=>r.rsi<35);
+  else if(rsi==='neutral') rows=rows.filter(r=>r.rsi>=35&&r.rsi<=65);
+  else if(rsi==='overbought') rows=rows.filter(r=>r.rsi>65);
+  if(sig!=='all') rows=rows.filter(r=>r.signal===sig);
+  if(chg==='up') rows=rows.filter(r=>r.change>=0);
+  else if(chg==='dn') rows=rows.filter(r=>r.change<0);
+  if(srt==='price') rows.sort((a,b)=>b.price-a.price);
+  else if(srt==='change') rows.sort((a,b)=>b.change-a.change);
+  else if(srt==='rsi') rows.sort((a,b)=>a.rsi-b.rsi);
+  else if(srt==='volume') rows.sort((a,b)=>b.volume-a.volume);
+  else rows.sort((a,b)=>a.symbol.localeCompare(b.symbol));
+  renderTable(rows);
+}
+
+function renderTable(rows){
+  const body=document.getElementById('screenerBody');
+  body.innerHTML='';
+  if(!rows.length){body.innerHTML='<tr><td colspan="9" style="text-align:center;color:var(--muted2);padding:2rem">No stocks match your filters</td></tr>';return;}
+  rows.forEach(r=>{
+    const rsiColor=r.rsi>65?'var(--red2)':r.rsi<35?'var(--green2)':'var(--gold)';
+    const sigClass=r.signal==='BUY'?'signal-buy':r.signal==='SELL'?'signal-sell':'signal-hold';
+    const rsiW=(r.rsi/100*60).toFixed(0);
+    body.innerHTML+=`
+      <tr>
+        <td class="sym-cell">${r.symbol}</td>
+        <td class="name-cell">${r.name}</td>
+        <td class="price-cell">$${r.price.toFixed(2)}</td>
+        <td><span class="${r.change>=0?'up':'dn'}">${r.change>=0?'▲':'▼'}${Math.abs(r.change).toFixed(2)}%</span></td>
+        <td style="font-family:var(--mono)"><span style="color:${rsiColor}">${r.rsi}</span><span class="rsi-bar"><span class="rsi-fill" style="width:${rsiW}px;background:${rsiColor}"></span></span></td>
+        <td style="font-family:var(--mono);color:${r.macd>=0?'var(--green2)':'var(--red2)'}">${r.macd>=0?'+':''}${r.macd}</td>
+        <td style="font-family:var(--mono);color:var(--muted2)">${(r.volume/1e6).toFixed(1)}M</td>
+        <td><span class="signal-badge ${sigClass}">${r.signal}</span></td>
+        <td><a href="/buy/" class="btn btn-green btn-sm">Trade</a></td>
+      </tr>`;
+  });
+}
+applyFilters();
+setInterval(()=>{allRows.forEach(r=>{r.price=parseFloat((r.price*(1+Math.random()*.006-.003)).toFixed(2));r.change=parseFloat(((r.price-r.price*.99)/r.price*.99*100).toFixed(3));});applyFilters();},4000);
+</script>
+{% endblock %}
